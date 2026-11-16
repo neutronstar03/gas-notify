@@ -39,8 +39,12 @@ export function toObservation(block: unknown, provider: Provider, mode: Observat
     throw new Error('Invalid block quantities')
   }
   const timestampMs = Number(BigInt(cast.timestamp!)) * 1000
-  if (!Number.isSafeInteger(timestampMs) || timestampMs > Date.now() + 15000) {
-    throw new Error('Invalid block timestamp')
+  const receivedAtMs = Date.now()
+  if (!Number.isSafeInteger(timestampMs)) {
+    throw new TypeError('Invalid block timestamp')
+  }
+  if (timestampMs > receivedAtMs + 15000) {
+    throw new Error('Block ahead of local clock; check system time')
   }
 
   return {
@@ -48,7 +52,7 @@ export function toObservation(block: unknown, provider: Provider, mode: Observat
     baseFeeGwei: Number(BigInt(cast.baseFeePerGas)) / 1e9,
     blockNumber: BigInt(cast.number),
     timestampMs,
-    receivedAtMs: Date.now(),
+    receivedAtMs,
     providerName: provider.name,
     mode,
   }

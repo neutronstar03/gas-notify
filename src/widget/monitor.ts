@@ -170,9 +170,6 @@ export class GasMonitor {
           return
         }
 
-        receivedHead = true
-        armNoHeadTimer()
-
         try {
           const block = head.baseFeePerGas && head.timestamp && head.gasUsed && head.gasLimit
             ? head
@@ -181,9 +178,12 @@ export class GasMonitor {
             return
           }
 
+          const observation = toObservation(block, provider, 'ws')
+          receivedHead = true
+          armNoHeadTimer()
           this.wsLive = true
           this.wsProviderName = provider.name
-          this.emitObservation(toObservation(block, provider, 'ws'), generation, block)
+          this.emitObservation(observation, generation, block)
           this.setStatus(generation, `Live via ${provider.name}`, 'ws')
         }
         catch (error) {

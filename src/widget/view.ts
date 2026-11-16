@@ -119,6 +119,7 @@ export class WidgetView {
     const stale = this.isStale()
     this.rowsEl.dataset.stale = String(stale)
     this.statusEl.textContent = stale ? 'Data stale · reconnecting' : this.status
+    this.statusEl.title = this.statusEl.textContent
     this.dotEl.dataset.mode = stale ? 'down' : this.mode
     this.rowsEl.querySelectorAll<HTMLElement>('.gas-notify-widget__age').forEach((el, index) => {
       el.textContent = this.recent[index] ? formatAge(this.recent[index].timestampMs) : '—'

@@ -256,6 +256,42 @@ describe('GasMonitor startup reliability', () => {
     expect(seenBlocks).toEqual([])
   })
 
+  test('rejects invalid heads without marking WS live or preventing reconnect', async () => {
+    RPC_CONFIG.httpProviders = []
+    RPC_CONFIG.wsProviders = [{ name: 'invalid', url: 'wss://invalid.test' }]
+    RPC_CONFIG.wsNoHeadTimeoutMs = 60
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: globalThis })
+    globalThis.WebSocket = SilentWebSocket as unknown as typeof WebSocket
+    const statuses: string[] = []
+    const observations: bigint[] = []
+    const monitor = new GasMonitor({
+      onObservation: observation => observations.push(observation.blockNumber),
+      onStatus: message => statuses.push(message),
+    })
+    activeMonitors.push(monitor)
+    monitor.start()
+    await new Promise(resolve => setTimeout(resolve, 15))
+    const socket = SilentWebSocket.instances[0]
+    const sendInvalidHead = () => socket.onmessage?.({ data: JSON.stringify({
+      method: 'eth_subscription',
+      params: {
+        subscription: 'subscription-id',
+        result: { number: '0xb', baseFeePerGas: '0x64', timestamp: '0xffffffffffffffff', gasUsed: '0x32', gasLimit: '0x64' },
+      },
+    }) } as MessageEvent)
+    const interval = setInterval(sendInvalidHead, 5)
+    try {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    finally {
+      clearInterval(interval)
+    }
+    expect(observations).toEqual([])
+    expect(statuses).toContain('WS block skipped: Invalid block timestamp')
+    expect(statuses.some(status => status.startsWith('Live via'))).toBe(false)
+    expect(socket.closeCodes).toContain(4000)
+  })
+
   test('closes and retries an open WebSocket that sends no heads', async () => {
     const statuses: string[] = []
     RPC_CONFIG.httpProviders = []

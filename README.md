@@ -58,6 +58,10 @@ bun run verify
 - source lives in `src/`
 - Vite outputs the loadable extension bundle to `dist-extension/`
 
+## Timestamp errors
+
+If the widget reports **Block ahead of local clock; check system time**, compare the computer clock with the current time and synchronize it (Windows: Settings → Time & language → Date & time → Sync now). Blocks more than 15 seconds ahead of the local clock are rejected for both WebSocket and HTTP; switching providers cannot correct a slow computer clock. The widget retries automatically after the clock is corrected. Hover the connection status to read the full message. If the clock is correct, the provider may be returning an anomalous block; invalid WebSocket heads do not count as healthy traffic and the connection rotates to another provider.
+
 ## Validate RPCs
 
 ```bash
