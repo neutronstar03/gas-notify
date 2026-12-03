@@ -21,13 +21,16 @@ One notification, fixed id, channel `IMPORTANCE_LOW` (silent, status bar icon, n
 
 | Widget element | Notification element |
 | --- | --- |
-| Forecast value + copy | Title `Forecast 0.452 gwei`; action button **Copy 0.452** (rounded up, same as widget) |
-| Provisional / Waiting / Unavailable note | Appended to title or replaces it; copy action hidden when `canCopy()` is false |
-| Status line + dot (Live/HTTP/down) | Subtext `Live · publicnode-ws`; accent color via `setColor` turns grey when down/stale |
-| Recent block rows (`x1234  0.412 gwei  12s`) | `BigTextStyle` body, 5 lines, refreshed on every block |
-| Footer `Received 3s ago · provider` | `setWhen(latest.receivedAtMs)` + `setUsesChronometer(true)`: the system counts the seconds with no app updates |
-| Toolbar badge | Dynamic small icon (bitmap rendered with the current base fee, e.g. `0.41`), so the value is readable in the status bar |
+| Forecast value + copy | One compact row: `0.452 gwei`, latest block age `08s` (no label), **Copia** button (rounded up, same as widget) |
+| Status dot (Live/HTTP/down) | Dot colour: accent = WS, amber = HTTP, grey = down/stale |
+| Stale (>45s) | Value becomes `—`, copy disabled, age keeps counting |
+| Recent block rows, footer | Omitted from the notification; shown only in the app screen |
+| Toolbar badge | Status bar: chip `⛽ 0.452` (Live Updates) or white-on-transparent small icon `0.45` |
 | Accent color settings | Same five accents in app settings |
+
+Decided after the 2026-12-03 preview: the notification is a single compact row. Two candidates remain: a custom compact layout that mirrors the widget look (no Live Updates chip, small icon only) or the system template with the chip. The block age is written by the app once per second while the screen is on, because the notification chronometer is unreliable on HyperOS.
+
+Target device: Xiaomi 15T Pro on HyperOS 3, which supports Android 16 Live Updates for third-party apps; Xiaomi Super Island is whitelist-only. Usage is session-based: start before operating, read from the shade, Stop closes notification and service. No start on boot.
 
 Android 16 QPR2+ Live Updates: the notification uses only `BigTextStyle` and no custom RemoteViews, so it stays eligible. Request it with `setRequestPromotedOngoing(true)` and `setShortCriticalText("0.452")` (7 chars max) to get the status bar chip. Promotion is best effort, because Google's guidelines discourage "ambient information" and OEMs may apply extra rules. The dynamic small icon is the fallback that works everywhere.
 
