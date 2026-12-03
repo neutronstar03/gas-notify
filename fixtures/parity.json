@@ -1,0 +1,584 @@
+{
+  "feeHistory": [
+    {
+      "name": "single block",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x3b20b80",
+          "0x3b20b80"
+        ]
+      },
+      "expected": {
+        "feeWei": "68200000",
+        "nextBaseFeeWei": "62000000",
+        "blockNumber": "10",
+        "historyBlocks": 1,
+        "provisional": false
+      }
+    },
+    {
+      "name": "market falls after a spike",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0xbebc200",
+          "0xb532b80",
+          "0x8f0d180",
+          "0x4c4b400",
+          "0x3b20b80",
+          "0x3a2c940"
+        ]
+      },
+      "expected": {
+        "feeWei": "68200000",
+        "nextBaseFeeWei": "61000000",
+        "blockNumber": "14",
+        "historyBlocks": 5,
+        "provisional": false
+      }
+    },
+    {
+      "name": "growth and EMA rounding",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x1",
+          "0x2",
+          "0x2",
+          "0x5",
+          "0x8",
+          "0x7"
+        ]
+      },
+      "expected": {
+        "feeWei": "8",
+        "nextBaseFeeWei": "7",
+        "blockNumber": "14",
+        "historyBlocks": 5,
+        "provisional": false
+      }
+    },
+    {
+      "name": "full-block floor and ignored rewards",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x3b20b80",
+          "0x3b20b80",
+          "0x3b20b80",
+          "0x4284cf0"
+        ],
+        "reward": [
+          [
+            "0xffffffffffff"
+          ]
+        ]
+      },
+      "expected": {
+        "feeWei": "69750001",
+        "nextBaseFeeWei": "69750000",
+        "blockNumber": "12",
+        "historyBlocks": 3,
+        "provisional": false
+      }
+    },
+    {
+      "name": "only latest five history blocks with large fees",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x6400000000000000000000",
+          "0x100000000000000000000",
+          "0x100000000000000000000",
+          "0x100000000000000000000",
+          "0x100000000000000000000",
+          "0x100000000000000000000",
+          "0x100000000000000000000"
+        ]
+      },
+      "expected": {
+        "feeWei": "1329818401576092092176794",
+        "nextBaseFeeWei": "1208925819614629174706176",
+        "blockNumber": "15",
+        "historyBlocks": 5,
+        "provisional": false
+      }
+    },
+    {
+      "name": "minimum upward adjustment",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x0",
+          "0x1"
+        ]
+      },
+      "expected": {
+        "feeWei": "2",
+        "nextBaseFeeWei": "1",
+        "blockNumber": "10",
+        "historyBlocks": 1,
+        "provisional": false
+      }
+    },
+    {
+      "name": "impossible next base fee",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x64",
+          "0x71"
+        ]
+      },
+      "error": "Impossible next base fee"
+    },
+    {
+      "name": "fewer than two fees",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x1"
+        ]
+      },
+      "error": "Missing base fee history"
+    },
+    {
+      "name": "invalid fee hex",
+      "payload": {
+        "oldestBlock": "0xa",
+        "baseFeePerGas": [
+          "0x-1",
+          "0x0"
+        ]
+      },
+      "error": "Invalid hex quantity"
+    },
+    {
+      "name": "invalid block hex",
+      "payload": {
+        "oldestBlock": "0xNO",
+        "baseFeePerGas": [
+          "0x64",
+          "0x64"
+        ]
+      },
+      "error": "Invalid hex quantity"
+    },
+    {
+      "name": "missing payload",
+      "payload": null,
+      "error": "Invalid fee history"
+    }
+  ],
+  "block": [
+    {
+      "name": "target utilization",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x3b20b80",
+        "gasUsed": "0xe4e1c0",
+        "gasLimit": "0x1c9c380"
+      },
+      "expected": {
+        "feeWei": "68200000",
+        "nextBaseFeeWei": "62000000",
+        "blockNumber": "10",
+        "historyBlocks": 0,
+        "provisional": true
+      }
+    },
+    {
+      "name": "full block",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x3b20b80",
+        "gasUsed": "0x1c9c380",
+        "gasLimit": "0x1c9c380"
+      },
+      "expected": {
+        "feeWei": "69750001",
+        "nextBaseFeeWei": "69750000",
+        "blockNumber": "10",
+        "historyBlocks": 0,
+        "provisional": true
+      }
+    },
+    {
+      "name": "empty block",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x3e8",
+        "gasUsed": "0x0",
+        "gasLimit": "0x1c9c380"
+      },
+      "expected": {
+        "feeWei": "1100",
+        "nextBaseFeeWei": "875",
+        "blockNumber": "10",
+        "historyBlocks": 0,
+        "provisional": true
+      }
+    },
+    {
+      "name": "one wei minimum increase",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x1",
+        "gasUsed": "0xe4e1c1",
+        "gasLimit": "0x1c9c380"
+      },
+      "expected": {
+        "feeWei": "3",
+        "nextBaseFeeWei": "2",
+        "blockNumber": "10",
+        "historyBlocks": 0,
+        "provisional": true
+      }
+    },
+    {
+      "name": "odd gas limit",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x3e8",
+        "gasUsed": "0xb",
+        "gasLimit": "0xb"
+      },
+      "expected": {
+        "feeWei": "1151",
+        "nextBaseFeeWei": "1150",
+        "blockNumber": "10",
+        "historyBlocks": 0,
+        "provisional": true
+      }
+    },
+    {
+      "name": "over the gas limit",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x3e8",
+        "gasUsed": "0x1c9c381",
+        "gasLimit": "0x1c9c380"
+      },
+      "error": "Invalid block gas utilization"
+    },
+    {
+      "name": "zero target",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x3e8",
+        "gasUsed": "0x1",
+        "gasLimit": "0x1"
+      },
+      "error": "Invalid block gas utilization"
+    },
+    {
+      "name": "missing gas fields",
+      "payload": {
+        "number": "0xa",
+        "baseFeePerGas": "0x1"
+      },
+      "error": "Invalid hex quantity"
+    }
+  ],
+  "formatWeiGwei": [
+    {
+      "wei": "0",
+      "roundUp": false,
+      "expected": "0"
+    },
+    {
+      "wei": "0",
+      "roundUp": true,
+      "expected": "0"
+    },
+    {
+      "wei": "1",
+      "roundUp": false,
+      "expected": "<0.001"
+    },
+    {
+      "wei": "1",
+      "roundUp": true,
+      "expected": "0.001"
+    },
+    {
+      "wei": "100000",
+      "roundUp": false,
+      "expected": "<0.001"
+    },
+    {
+      "wei": "100000",
+      "roundUp": true,
+      "expected": "0.001"
+    },
+    {
+      "wei": "999999",
+      "roundUp": false,
+      "expected": "<0.001"
+    },
+    {
+      "wei": "999999",
+      "roundUp": true,
+      "expected": "0.001"
+    },
+    {
+      "wei": "1000000",
+      "roundUp": false,
+      "expected": "0.001"
+    },
+    {
+      "wei": "1000000",
+      "roundUp": true,
+      "expected": "0.001"
+    },
+    {
+      "wei": "1499999",
+      "roundUp": false,
+      "expected": "0.001"
+    },
+    {
+      "wei": "1499999",
+      "roundUp": true,
+      "expected": "0.002"
+    },
+    {
+      "wei": "1500000",
+      "roundUp": false,
+      "expected": "0.002"
+    },
+    {
+      "wei": "1500000",
+      "roundUp": true,
+      "expected": "0.002"
+    },
+    {
+      "wei": "69773271",
+      "roundUp": false,
+      "expected": "0.07"
+    },
+    {
+      "wei": "69773271",
+      "roundUp": true,
+      "expected": "0.07"
+    },
+    {
+      "wei": "217247997",
+      "roundUp": false,
+      "expected": "0.217"
+    },
+    {
+      "wei": "217247997",
+      "roundUp": true,
+      "expected": "0.218"
+    },
+    {
+      "wei": "999999999",
+      "roundUp": false,
+      "expected": "1"
+    },
+    {
+      "wei": "999999999",
+      "roundUp": true,
+      "expected": "1"
+    },
+    {
+      "wei": "1208925819614629174706176",
+      "roundUp": false,
+      "expected": "1208925819614629.175"
+    },
+    {
+      "wei": "1208925819614629174706176",
+      "roundUp": true,
+      "expected": "1208925819614629.175"
+    }
+  ],
+  "formatAge": [
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835201234,
+      "expected": "00s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835200000,
+      "expected": "00s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835199001,
+      "expected": "00s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835199000,
+      "expected": "01s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835141000,
+      "expected": "59s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835140000,
+      "expected": "60s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835100001,
+      "expected": "99s"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835100000,
+      "expected": "1m"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835081000,
+      "expected": "1m"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794835080000,
+      "expected": "2m"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794831600001,
+      "expected": "59m"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794831600000,
+      "expected": "1h"
+    },
+    {
+      "nowMs": 1794835200000,
+      "timestampMs": 1794748800000,
+      "expected": "24h"
+    }
+  ],
+  "observation": {
+    "nowMs": 1794835200000,
+    "provider": {
+      "name": "test",
+      "url": "https://rpc.test"
+    },
+    "cases": [
+      {
+        "name": "current block",
+        "payload": {
+          "number": "0xa",
+          "baseFeePerGas": "0x64",
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0x6afb0300"
+        },
+        "expected": {
+          "baseFeeWei": "100",
+          "blockNumber": "10",
+          "timestampMs": 1794835200000,
+          "receivedAtMs": 1794835200000,
+          "providerName": "test",
+          "mode": "http"
+        }
+      },
+      {
+        "name": "exactly 15 seconds ahead",
+        "payload": {
+          "number": "0xa",
+          "baseFeePerGas": "0x64",
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0x6afb030f"
+        },
+        "expected": {
+          "baseFeeWei": "100",
+          "blockNumber": "10",
+          "timestampMs": 1794835215000,
+          "receivedAtMs": 1794835200000,
+          "providerName": "test",
+          "mode": "http"
+        }
+      },
+      {
+        "name": "more than 15 seconds ahead",
+        "payload": {
+          "number": "0xa",
+          "baseFeePerGas": "0x64",
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0x6afb0310"
+        },
+        "error": "Block ahead of local clock; check system time"
+      },
+      {
+        "name": "missing base fee",
+        "payload": {
+          "number": "0xa",
+          "timestamp": "0x6afb0300"
+        },
+        "error": "Missing base fee"
+      },
+      {
+        "name": "missing block number",
+        "payload": {
+          "baseFeePerGas": "0x64",
+          "timestamp": "0x6afb0300"
+        },
+        "error": "Missing base fee"
+      },
+      {
+        "name": "invalid timestamp hex",
+        "payload": {
+          "number": "0xa",
+          "baseFeePerGas": "0x64",
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0xg"
+        },
+        "error": "Invalid block quantities"
+      },
+      {
+        "name": "invalid fee type",
+        "payload": {
+          "number": "0xa",
+          "baseFeePerGas": 100,
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0x6afb0300"
+        },
+        "error": "Invalid block quantities"
+      },
+      {
+        "name": "invalid block number",
+        "payload": {
+          "number": "10",
+          "baseFeePerGas": "0x64",
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0x6afb0300"
+        },
+        "error": "Invalid block quantities"
+      },
+      {
+        "name": "unsafe timestamp",
+        "payload": {
+          "number": "0xa",
+          "baseFeePerGas": "0x64",
+          "gasUsed": "0xe4e1c0",
+          "gasLimit": "0x1c9c380",
+          "timestamp": "0xffffffffffffffff"
+        },
+        "error": "Invalid block timestamp"
+      },
+      {
+        "name": "no block",
+        "payload": null,
+        "error": "No block data"
+      }
+    ]
+  }
+}

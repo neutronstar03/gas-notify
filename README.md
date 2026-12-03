@@ -51,6 +51,21 @@ bun install --frozen-lockfile
 bun run verify
 ```
 
+## Android app
+
+`android/` contains a native Kotlin app that shows the Forecast and the latest block age in an ongoing notification, with a Copy button and an Android 16 Live Updates status bar chip. Providers come from the shared `config/rpc.json`; `fixtures/parity.json` keeps the TypeScript and Kotlin estimators identical (`bun test` and `:core:test` both read it).
+
+Builds run in the `gas-notify-android` Docker image (Dockerfile in `android/docker/`); `android/gradlew-docker.sh` runs Gradle in it on Carlino:
+
+```bash
+ssh carlino-host 'docker build -t gas-notify-android:latest ~/projects/neutronstar03/gas-notify/android/docker'
+android/gradlew-docker.sh :core:test :app:assembleDebug
+# signed release: export the ANDROID_KEYSTORE_* / ANDROID_KEY_* variables first
+android/gradlew-docker.sh :app:assembleRelease
+```
+
+The app version comes from `package.json` (`2.2` → versionName `2.2`, versionCode `20200`). The release key must never change, or installed apps cannot be updated.
+
 ## Notes
 
 - no Chrome Web Store publishing is required for local use

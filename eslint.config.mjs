@@ -9,6 +9,7 @@ export default antfu(
       'data/**',
       'logs/**',
       'vendor/**',
+      'android/**',
     ],
   },
 )
