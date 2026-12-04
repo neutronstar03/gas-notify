@@ -168,23 +168,55 @@ class NotificationRenderer(private val context: Context) {
         setSpan(ForegroundColorSpan(v.dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-    /** White-on-transparent status bar icon with the forecast, e.g. "0.45". */
+    /**
+     * White-on-transparent status bar icon: a slim bookmark marker plus the forecast, e.g. "▮.142".
+     *
+     * SystemUI scales the bitmap uniformly into a roughly square slot, so the text is limited by
+     * width. Glyphs are condensed horizontally (textScaleX) to gain height at the same width, and
+     * values below 1 gwei drop the leading zero so three decimals fit.
+     */
     private fun textIcon(value: String): Icon? {
-        if (value == "—") return null
-        val text = value.take(4).trimEnd('.')
+        val text = iconLabel(value) ?: return null
         iconCache?.let { (key, icon) -> if (key == text) return icon }
         val size = (24 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-            textSize = size * 0.62f
+            textAlign = Paint.Align.LEFT
+            textScaleX = TEXT_SCALE_X
+            letterSpacing = -0.02f
+            textSize = size * 0.9f
         }
-        while (paint.measureText(text) > size && paint.textSize > 8f) paint.textSize -= 1f
+        val markWidth = size * 0.055f
+        val gap = size * 0.05f
+        val available = size - markWidth - gap
+        while ((paint.measureText(text) > available || capHeight(paint) > size * 0.82f) && paint.textSize > 8f) paint.textSize -= 1f
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val y = size / 2f - (paint.descent() + paint.ascent()) / 2f
-        Canvas(bitmap).drawText(text, size / 2f, y, paint)
+        val cap = capHeight(paint)
+        val baseline = (size + cap) / 2f
+        val textWidth = paint.measureText(text)
+        val left = (size - (markWidth + gap + textWidth)) / 2f
+        val canvas = Canvas(bitmap)
+        // Bookmark ribbon: a thin bar with a V notch at the bottom, as tall as the digits.
+        val top = baseline - cap
+        val notch = markWidth * 0.9f
+        val ribbon = android.graphics.Path().apply {
+            moveTo(left, top)
+            lineTo(left + markWidth, top)
+            lineTo(left + markWidth, baseline)
+            lineTo(left + markWidth / 2f, baseline - notch)
+            lineTo(left, baseline)
+            close()
+        }
+        canvas.drawPath(ribbon, paint)
+        canvas.drawText(text, left + markWidth + gap, baseline, paint)
         return Icon.createWithBitmap(bitmap).also { iconCache = text to it }
+    }
+
+    private fun capHeight(paint: Paint): Float {
+        val bounds = android.graphics.Rect()
+        paint.getTextBounds("0", 0, 1, bounds)
+        return bounds.height().toFloat()
     }
 
     private fun contentIntent(): PendingIntent = PendingIntent.getActivity(
@@ -208,6 +240,20 @@ class NotificationRenderer(private val context: Context) {
     ).build()
 
     companion object {
+        // 0.895 of the width at 0.74 horizontal scale ≈ 1.21× the old glyph height.
+        private const val TEXT_SCALE_X = 0.74f
+
+        /** "0.14" → ".140", "1.2345" → "1.23", "12.5" → "12.5"; null when there is no value. */
+        fun iconLabel(value: String): String? {
+            val number = value.toBigDecimalOrNull() ?: return null
+            return when {
+                number < java.math.BigDecimal.ONE -> number.setScale(3, java.math.RoundingMode.CEILING).toPlainString().removePrefix("0")
+                number < java.math.BigDecimal.TEN -> number.setScale(2, java.math.RoundingMode.CEILING).toPlainString()
+                number < java.math.BigDecimal(100) -> number.setScale(1, java.math.RoundingMode.CEILING).toPlainString()
+                else -> number.setScale(0, java.math.RoundingMode.CEILING).toPlainString()
+            }
+        }
+
         const val CHANNEL_ID = "gas_live"
         const val PRIMARY_ID = 1
         const val SECONDARY_ID = 2

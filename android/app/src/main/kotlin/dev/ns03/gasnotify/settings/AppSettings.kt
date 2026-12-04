@@ -26,7 +26,7 @@ enum class NotificationStyle(val label: String, val description: String) {
 
 data class AppSettings(
     val accent: Accent = Accent.GREEN,
-    val style: NotificationStyle = NotificationStyle.DUAL,
+    val style: NotificationStyle = NotificationStyle.CUSTOM_COMPACT,
     val pauseWhenScreenOff: Boolean = true,
 )
 
@@ -43,7 +43,7 @@ class SettingsRepository(context: Context) {
             accent = prefs[ACCENT]?.let { id -> Accent.entries.firstOrNull { it.name == id } } ?: Accent.GREEN,
             style = prefs[STYLE]?.let { id -> NotificationStyle.entries.firstOrNull { it.name == id } }
                 ?.takeIf { it != NotificationStyle.METRIC || MetricSupport.available }
-                ?: NotificationStyle.DUAL,
+                ?: NotificationStyle.CUSTOM_COMPACT,
             pauseWhenScreenOff = prefs[PAUSE] ?: true,
         )
     }

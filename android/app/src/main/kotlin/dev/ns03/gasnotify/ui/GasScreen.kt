@@ -74,6 +74,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val BgBody = Color(0xFF0F1218)
+
+/** The app screen shows only the latest blocks; the monitor keeps a longer history in memory. */
+private const val VISIBLE_BLOCKS = 6
 private val Surface = Brush.verticalGradient(listOf(Color(0xFA141821), Color(0xFA0E1118)))
 private val Border = Color(0x14FFFFFF)
 private val RowBg = Color(0x0AFFFFFF)
@@ -190,9 +193,9 @@ private fun WidgetCard(state: GasState, now: Long, accent: Color) {
         }
 
         Column(Modifier.padding(10.dp).alpha(if (stale) 0.6f else 1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val rows = state.recent.ifEmpty { null }
+            val rows = state.recent.take(VISIBLE_BLOCKS).ifEmpty { null }
             if (rows == null) {
-                repeat(5) { BlockRow("—", "— gwei", "—", latest = false, accent = accent, placeholder = true) }
+                repeat(VISIBLE_BLOCKS) { BlockRow("—", "— gwei", "—", latest = false, accent = accent, placeholder = true) }
             } else {
                 rows.forEachIndexed { index, item ->
                     BlockRow(
