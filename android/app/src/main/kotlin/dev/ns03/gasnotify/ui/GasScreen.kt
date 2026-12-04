@@ -285,6 +285,20 @@ private fun SettingsCard(settings: AppSettings, repo: SettingsRepository, accent
                 colors = SwitchDefaults.colors(checkedTrackColor = accent, checkedThumbColor = BgBody),
             )
         }
+        val context = LocalContext.current
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            OutlinedButton(
+                onClick = { GasMonitorService.testIcon(context) },
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, accent),
+            ) {
+                Text("Test status bar icon", color = accent)
+            }
+            Text(
+                "Custom compact style: shows 9 sample values, 3 s each, from 0.0042 to 143 gwei",
+                color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 

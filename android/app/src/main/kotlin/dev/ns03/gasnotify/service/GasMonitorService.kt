@@ -20,12 +20,14 @@ import dev.ns03.gasnotify.settings.NotificationStyle
 import dev.ns03.gasnotify.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.concurrent.TimeUnit
 
@@ -46,6 +48,8 @@ class GasMonitorService : Service() {
     private var lastView: NotificationView? = null
     private var currentNetwork: Network? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var demoFeeWei: BigInteger? = null
+    private var demoJob: Job? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -83,7 +87,22 @@ class GasMonitorService : Service() {
         val rendered = renderer.render(renderer.view(monitor.state.value, settings, System.currentTimeMillis()))
         startInForeground(rendered.primary)
         if (!started) begin()
+        if (intent?.action == ACTION_ICON_TEST) runIconTest()
         return START_NOT_STICKY
+    }
+
+    /** Cycles the status bar icon through every band so it can be judged on the real device. */
+    private fun runIconTest() {
+        demoJob?.cancel()
+        demoJob = scope.launch {
+            for (gwei in ICON_TEST_GWEI) {
+                demoFeeWei = BigDecimal(gwei).movePointRight(9).toBigInteger()
+                render()
+                delay(ICON_TEST_STEP_MS)
+            }
+            demoFeeWei = null
+            render()
+        }
     }
 
     private fun begin() {
@@ -148,7 +167,7 @@ class GasMonitorService : Service() {
     private fun render() {
         if (!started) return
         val state = monitor.state.value
-        val view = renderer.view(state, settings, System.currentTimeMillis())
+        val view = renderer.view(state, settings, System.currentTimeMillis(), demoFeeWei)
         if (view == lastView) return
         val styleChanged = lastView?.style != view.style
         lastView = view
@@ -190,6 +209,10 @@ class GasMonitorService : Service() {
     }
 
     companion object {
+        private const val ACTION_ICON_TEST = "dev.ns03.gasnotify.ICON_TEST"
+        private const val ICON_TEST_STEP_MS = 3000L
+        private val ICON_TEST_GWEI = listOf("0.0042", "0.0821", "0.142", "0.5403", "0.9995", "1.243", "9.999", "12.47", "143.2")
+
         @Volatile private var secondaryDismissed = false
         @Volatile private var dismissedAtBlock: BigInteger? = null
 
@@ -204,6 +227,10 @@ class GasMonitorService : Service() {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, GasMonitorService::class.java))
+        }
+
+        fun testIcon(context: Context) {
+            context.startForegroundService(Intent(context, GasMonitorService::class.java).setAction(ACTION_ICON_TEST))
         }
     }
 }

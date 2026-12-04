@@ -22,10 +22,12 @@ import dev.ns03.gasnotify.R
 import dev.ns03.gasnotify.core.ConnectionMode
 import dev.ns03.gasnotify.core.Format
 import dev.ns03.gasnotify.core.GasState
+import dev.ns03.gasnotify.core.StatusIconLabel
 import dev.ns03.gasnotify.settings.AppSettings
 import dev.ns03.gasnotify.settings.MetricSupport
 import dev.ns03.gasnotify.settings.NotificationStyle
 import dev.ns03.gasnotify.ui.MainActivity
+import java.math.BigInteger
 
 /** Data shown in every notification variant, also used as a change key. */
 data class NotificationView(
@@ -36,13 +38,15 @@ data class NotificationView(
     val stale: Boolean,
     val accent: Int,
     val style: NotificationStyle,
+    /** Status bar icon text; null shows the static fuel pump. */
+    val icon: StatusIconLabel?,
 )
 
 class RenderedNotifications(val view: NotificationView, val primary: Notification, val secondary: Notification?)
 
 class NotificationRenderer(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
-    private var iconCache: Pair<String, Icon>? = null
+    private var iconCache: Pair<StatusIconLabel, Icon>? = null
 
     fun ensureChannel() {
         val channel = NotificationChannel(CHANNEL_ID, "Live gas price", NotificationManager.IMPORTANCE_LOW).apply {
@@ -54,8 +58,9 @@ class NotificationRenderer(private val context: Context) {
         manager.createNotificationChannel(channel)
     }
 
-    fun view(state: GasState, settings: AppSettings, nowMs: Long): NotificationView {
-        val stale = state.isStale(nowMs)
+    /** [demoFeeWei] overrides the forecast while the icon test cycles sample values. */
+    fun view(state: GasState, settings: AppSettings, nowMs: Long, demoFeeWei: BigInteger? = null): NotificationView {
+        val stale = state.isStale(nowMs) && demoFeeWei == null
         val accent = settings.accent.argb
         val dot = when {
             stale -> DOWN_COLOR
@@ -65,13 +70,14 @@ class NotificationRenderer(private val context: Context) {
         }
         val style = settings.style.takeIf { it != NotificationStyle.METRIC || MetricSupport.available } ?: NotificationStyle.DUAL
         return NotificationView(
-            value = (if (stale) null else state.forecastText()) ?: "—",
+            value = demoFeeWei?.let { Format.formatWeiGwei(it, roundUp = true) } ?: (if (stale) null else state.forecastText()) ?: "—",
             age = state.latest?.let { Format.formatAge(it.timestampMs, nowMs) } ?: "—",
             dotColor = dot,
-            canCopy = state.canCopy(nowMs),
+            canCopy = demoFeeWei == null && state.canCopy(nowMs),
             stale = stale,
             accent = accent,
             style = style,
+            icon = (demoFeeWei ?: state.estimate?.takeIf { !stale && state.forecastText() != null }?.feeWei)?.let(StatusIconLabel::of),
         )
     }
 
@@ -134,7 +140,7 @@ class NotificationRenderer(private val context: Context) {
             .setGroup(GROUP)
             .setSortKey("1")
             .setDeleteIntent(broadcast(ACTION_DISMISSED, 3))
-        val icon = if (dynamicIcon) textIcon(v.value) else null
+        val icon = if (dynamicIcon) v.icon?.let(::statusIcon) else null
         if (icon != null) builder.setSmallIcon(icon) else builder.setSmallIcon(R.drawable.ic_stat_gas)
         return builder.build()
     }
@@ -169,48 +175,85 @@ class NotificationRenderer(private val context: Context) {
     }
 
     /**
-     * White-on-transparent status bar icon: a slim bookmark marker plus the forecast, e.g. "▮.142".
+     * White-on-transparent status bar icon built from [StatusIconLabel].
      *
-     * SystemUI scales the bitmap uniformly into a roughly square slot, so the text is limited by
-     * width. Glyphs are condensed horizontally (textScaleX) to gain height at the same width, and
-     * values below 1 gwei drop the leading zero so three decimals fit.
+     * SystemUI scales the bitmap uniformly into a square slot and keeps only its alpha, so glyphs
+     * are drawn at natural proportions, slightly emboldened, and as large as the square allows.
+     * Below 1 gwei the leading zeros sit small above the significant digits; above 1 gwei the
+     * decimal mark is a narrow drawn square instead of a full-width "." glyph.
      */
-    private fun textIcon(value: String): Icon? {
-        val text = iconLabel(value) ?: return null
-        iconCache?.let { (key, icon) -> if (key == text) return icon }
-        val size = (24 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            textAlign = Paint.Align.LEFT
-            textScaleX = TEXT_SCALE_X
-            letterSpacing = -0.02f
-            textSize = size * 0.9f
-        }
-        val markWidth = size * 0.055f
-        val gap = size * 0.05f
-        val available = size - markWidth - gap
-        while ((paint.measureText(text) > available || capHeight(paint) > size * 0.82f) && paint.textSize > 8f) paint.textSize -= 1f
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val cap = capHeight(paint)
-        val baseline = (size + cap) / 2f
-        val textWidth = paint.measureText(text)
-        val left = (size - (markWidth + gap + textWidth)) / 2f
+    private fun statusIcon(label: StatusIconLabel): Icon {
+        iconCache?.let { (key, icon) -> if (key == label) return icon }
+        val size = (24 * context.resources.displayMetrics.density).toInt().coerceAtLeast(72).toFloat()
+        val big = iconPaint()
+        val small = iconPaint()
+        val bitmap = Bitmap.createBitmap(size.toInt(), size.toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        // Bookmark ribbon: a thin bar with a V notch at the bottom, as tall as the digits.
-        val top = baseline - cap
-        val notch = markWidth * 0.9f
-        val ribbon = android.graphics.Path().apply {
-            moveTo(left, top)
-            lineTo(left + markWidth, top)
-            lineTo(left + markWidth, baseline)
-            lineTo(left + markWidth / 2f, baseline - notch)
-            lineTo(left, baseline)
-            close()
+        val prefix = label.prefix
+        if (prefix != null) {
+            fitStacked(big, small, prefix, label.digits, size * ICON_FILL)
+            val bigCap = capHeight(big)
+            val smallCap = capHeight(small)
+            val gap = bigCap * STACK_GAP
+            val top = (size - (smallCap + gap + bigCap)) / 2f
+            val left = (size - maxOf(big.measureText(label.digits), small.measureText(prefix))) / 2f
+            canvas.drawText(prefix, left, top + smallCap, small)
+            canvas.drawText(label.digits, left, top + smallCap + gap + bigCap, big)
+        } else {
+            val split = label.decimalAfter
+            val head = if (split == null) label.digits else label.digits.substring(0, split)
+            val tail = if (split == null) "" else label.digits.substring(split)
+            fun width(): Float {
+                val cap = capHeight(big)
+                val mark = if (split == null) 0f else cap * (DOT_SIZE + 2 * DOT_GAP)
+                return big.measureText(head) + mark + big.measureText(tail)
+            }
+            big.textSize = size * 2
+            while ((width() > size * ICON_FILL || capHeight(big) > size * ICON_FILL) && big.textSize > 8f) big.textSize -= 1f
+            big.strokeWidth = big.textSize * STROKE
+            val cap = capHeight(big)
+            val baseline = (size + cap) / 2f
+            var x = (size - width()) / 2f
+            canvas.drawText(head, x, baseline, big)
+            x += big.measureText(head)
+            if (split != null) {
+                val dot = cap * DOT_SIZE
+                x += cap * DOT_GAP
+                canvas.drawRect(x, baseline - dot, x + dot, baseline, big)
+                x += dot + cap * DOT_GAP
+                canvas.drawText(tail, x, baseline, big)
+            }
         }
-        canvas.drawPath(ribbon, paint)
-        canvas.drawText(text, left + markWidth + gap, baseline, paint)
-        return Icon.createWithBitmap(bitmap).also { iconCache = text to it }
+        return Icon.createWithBitmap(bitmap).also { iconCache = label to it }
+    }
+
+    /**
+     * Largest digits that fit the square, then the largest prefix that fits above them, between
+     * [PREFIX_MIN] and [PREFIX_MAX] of the digit size. Three digits are width-bound and leave
+     * vertical room, so their "0." prefix grows; two digits share the height with a smaller one.
+     */
+    private fun fitStacked(big: Paint, small: Paint, prefix: String, digits: String, limit: Float) {
+        big.textSize = limit * 2
+        while (big.textSize > 8f) {
+            if (big.measureText(digits) <= limit) {
+                val room = limit - capHeight(big) * (1 + STACK_GAP)
+                small.textSize = big.textSize * PREFIX_MAX
+                while (small.textSize > big.textSize * PREFIX_MIN && (capHeight(small) > room || small.measureText(prefix) > limit)) {
+                    small.textSize -= 1f
+                }
+                if (capHeight(small) <= room && small.measureText(prefix) <= limit) break
+            }
+            big.textSize -= 1f
+        }
+        big.strokeWidth = big.textSize * STROKE
+        small.strokeWidth = small.textSize * STROKE
+    }
+
+    private fun iconPaint() = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        style = Paint.Style.FILL_AND_STROKE
+        strokeJoin = Paint.Join.ROUND
     }
 
     private fun capHeight(paint: Paint): Float {
@@ -240,19 +283,13 @@ class NotificationRenderer(private val context: Context) {
     ).build()
 
     companion object {
-        // 0.895 of the width at 0.74 horizontal scale ≈ 1.21× the old glyph height.
-        private const val TEXT_SCALE_X = 0.74f
-
-        /** "0.14" → ".140", "1.2345" → "1.23", "12.5" → "12.5"; null when there is no value. */
-        fun iconLabel(value: String): String? {
-            val number = value.toBigDecimalOrNull() ?: return null
-            return when {
-                number < java.math.BigDecimal.ONE -> number.setScale(3, java.math.RoundingMode.CEILING).toPlainString().removePrefix("0")
-                number < java.math.BigDecimal.TEN -> number.setScale(2, java.math.RoundingMode.CEILING).toPlainString()
-                number < java.math.BigDecimal(100) -> number.setScale(1, java.math.RoundingMode.CEILING).toPlainString()
-                else -> number.setScale(0, java.math.RoundingMode.CEILING).toPlainString()
-            }
-        }
+        private const val ICON_FILL = 0.96f
+        private const val PREFIX_MAX = 0.7f
+        private const val PREFIX_MIN = 0.45f
+        private const val STACK_GAP = 0.18f
+        private const val DOT_SIZE = 0.2f
+        private const val DOT_GAP = 0.1f
+        private const val STROKE = 0.03f
 
         const val CHANNEL_ID = "gas_live"
         const val PRIMARY_ID = 1
