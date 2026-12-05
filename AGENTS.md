@@ -27,51 +27,16 @@ npm run extension:build
 - Do not generate a build component from seconds since midnight: Chrome version components cannot exceed 65535, and the value would reset backwards every day.
 - Bump the package version only for meaningful releases.
 
-### When to bump Major/Minor:
-
-- Change `package.json` version to `"1.1"` or `"2.0"` for significant releases
-- The build number (patch) is always auto-generated from the timestamp
-
 ## Release Workflow
 
-When creating a new release:
+Releases are built locally and published to GitHub as `neutronstar03`. One tag ships both artifacts: the Chrome extension zip and the signed Android APK.
 
-1. **Correct the base version** in `package.json` first (for example `1.2`)
-2. Run the standard verification/build commands:
+1. Bump `package.json` `version` (Major.Minor, e.g. `3.1`). Android derives versionName `3.1` and versionCode `30100`; it must increase on every release.
+2. Run `bun run lint:fix` and `bun run verify`.
+3. Commit on `main` with a subject starting with the version, e.g. `v3.1: <description>`.
+4. Run `scripts/release.sh --dry-run`, then `scripts/release.sh`. It tags `v3.1`, pushes `main` and the tag through `gh-anon` on carlino-host, and creates the GitHub release with `gas-notify-extension-v3.1.zip` and `gas-notify-v3.1.apk`.
 
-```bash
-bun run lint:fix
-bun run check
-bun run extension:build
-```
-
-3. Create the git commit for the release changes. The commit message should follow this format:
-
-```
-v1.2: <description of changes>
-```
-
-For example:
-- `v1.2: add 4 new accent colors with separate Color/Size menus`
-- `v1.3: implement dark mode toggle and keyboard shortcuts`
-
-4. Create a git tag matching the base version, for example:
-
-```bash
-git tag v1.2
-```
-
-5. Push both the commit and the tag:
-
-```bash
-git push
-git push --tags
-```
-
-Important:
-- Do not forget to bump the base version before release if the release introduces a new minor/major version
-- Commit messages should start with the version, e.g., `v1.2: description`
-- Tags should use the `v<Major>.<Minor>` format, such as `v1.2`
+The Android signing key and its passwords live in the private repo notes on Drive (`software/notes/repos/neutronstar03/gas-notify/`). Never rotate the key: installed apps, including Obtainium updates, only accept APKs signed with it.
 
 ## Project Structure
 

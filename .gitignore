@@ -7,3 +7,4 @@ logs/
 data/
 tmp/
 config/*.local.json
+dist-release/
