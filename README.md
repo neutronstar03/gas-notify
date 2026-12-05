@@ -19,7 +19,7 @@ Downloads are on the [Releases](https://github.com/neutronstar03/gas-notify/rele
 
 **Chrome**: download `gas-notify-extension-vX.Y.zip` and unzip it. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and pick the unzipped folder. Chrome warns about developer extensions; that is expected.
 
-**Android** (Android 10+): download `gas-notify-vX.Y.apk` and install it, or add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) to get updates automatically. On first launch, allow notifications. On Xiaomi/HyperOS also enable **Autostart** for the app.
+**Android** (Android 10+): download `gas-notify-vX.Y.apk` and install it, or get updates automatically with [Obtainium](https://github.com/ImranR98/Obtainium): with Obtainium installed, open [this link on the phone](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/neutronstar03/gas-notify) and confirm. On first launch, allow notifications. On Xiaomi/HyperOS also enable **Autostart** for the app.
 
 ## How the Forecast works
 
